@@ -6,6 +6,14 @@ from telegram.ext import ApplicationBuilder, MessageHandler, ContextTypes, filte
 from tools.web_search import web_search
 from tools.image_engine import generate_image
 from tools.calendar_tool import get_events, create_event, delete_event
+from tools.divine_cinema_engine import run_divine_cinema_engine
+
+# Keywords that trigger the Divine Cinema Engine
+_CINEMA_KEYWORDS = [
+    "divine cinema", "generate shorts", "generate reel", "devotional short",
+    "cinema package", "shorts package", "reel package", "cinematic short",
+    "/cinema", "/divine",
+]
 
 
 # ==============================
@@ -131,7 +139,7 @@ def run_agent(user_input):
     elif "image" in text or "generate" in text:
         return generate_image(user_input)
 
-    return "I can help with tasks, schedule, news, images, reminders."
+    return "I can help with tasks, schedule, news, images, reminders. Type /divine <god> to generate a devotional Shorts package."
 
 
 # ==============================
@@ -140,13 +148,41 @@ def run_agent(user_input):
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         user_input = update.message.text
+        text_lower = user_input.lower()
+
+        # ──────────────────────────────────────────────────────────────────
+        # 🎬 DIVINE CINEMA ENGINE
+        # ──────────────────────────────────────────────────────────────────
+        if any(kw in text_lower for kw in _CINEMA_KEYWORDS):
+            await update.message.reply_text(
+                "🎬 *Divine Cinema Engine v12 activated…*\n"
+                "Generating your devotional Shorts package. Please wait 30–60 seconds.",
+                parse_mode="Markdown",
+            )
+            try:
+                messages, json_path = run_divine_cinema_engine(user_input)
+                for msg in messages:
+                    await update.message.reply_text(msg, parse_mode="Markdown")
+                if json_path and os.path.exists(json_path):
+                    await update.message.reply_document(
+                        document=open(json_path, "rb"),
+                        caption="📦 Full Cinema Package (JSON) — import into n8n / Airtable / Remotion",
+                    )
+            except Exception as e:
+                print("CINEMA ENGINE ERROR:", e)
+                await update.message.reply_text(f"⚠️ Cinema Engine error: {e}")
+            return
+
+        # ──────────────────────────────────────────────────────────────────
+        # ALL OTHER AGENT HANDLERS
+        # ──────────────────────────────────────────────────────────────────
         result = run_agent(user_input)
 
         if not result:
             result = "⚠️ No response"
 
         # 🔊 VOICE CONTROL
-        if "speak" in user_input.lower() or "voice" in user_input.lower():
+        if "speak" in text_lower or "voice" in text_lower:
             speak(result)
 
         # 📸 IMAGE
